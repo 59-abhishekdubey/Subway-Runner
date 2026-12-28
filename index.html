@@ -2,745 +2,191 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="Subway Runner v2 — High-octane 3D endless runner built with Three.js and Vite." />
   <title>Subway Runner</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23fbbf24' stroke='%23ea580c' stroke-width='5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='26' fill='%237c2d12'%3ES%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;600;700&family=Space+Mono:wght@700&display=swap" rel="stylesheet" crossorigin="anonymous" integrity="sha384-LU6ucjmjeJgN6VxKFq6x7BDg7ycLAXy5/wDKnCNn2CUwjsTn2nM7LD5qevJ0dXjb" />
-  <style>
-    /* ============================================================
-       DESIGN TOKENS
-    ============================================================ */
-    :root {
-      --c-gold:         #FFD700;
-      --c-gold-glow:    rgba(255,215,0,0.55);
-      --c-multiplier:   #76FF03;
-      --c-done:         #69F0AE;
-      --c-danger:       #E53935;
-      --c-board:        #00E5FF;
-      --c-magnet:       #2196F3;
-      --c-jetpack:      #FF6D00;
-      --c-sneakers:     #00C853;
-      --c-x2:           #AA00FF;
-      --glass-bg:       linear-gradient(135deg,rgba(255,255,255,0.18) 0%,rgba(255,255,255,0.07) 100%);
-      --glass-bg-dark:  linear-gradient(135deg,rgba(0,0,0,0.45) 0%,rgba(0,0,0,0.25) 100%);
-      --glass-border:   1px solid rgba(255,255,255,0.24);
-      --glass-blur:     blur(16px);
-      --glass-radius:   18px;
-      --screen-bg:      linear-gradient(170deg,#1e2a5e 0%,#0f1940 50%,#060d24 100%);
-    }
-
-    *,*::before,*::after { margin:0; padding:0; box-sizing:border-box; }
-
-    body {
-      overflow: hidden;
-      background: linear-gradient(180deg,#1a2d6b 0%,#0f1f4d 55%,#060d24 100%), #0d1a3a;
-      font-family: 'Inter', system-ui, sans-serif;
-      user-select: none;
-      -webkit-user-select: none;
-      color: #ffffff;
-    }
-
-    #game-canvas { display:block; position:fixed; top:0; left:0; will-change:transform; }
-
-    /* ── AMBIENT ORBS ── */
-    #ambient-layer { position:fixed; inset:0; pointer-events:none; z-index:1; overflow:hidden; }
-    .orb { position:absolute; border-radius:50%; filter:blur(100px); animation:orbDrift 14s ease-in-out infinite; will-change:transform; }
-    .o1 { width:420px; height:420px; background:rgba(255,140,0,0.16);  top:-100px;  left:-80px;   animation-duration:16s; }
-    .o2 { width:340px; height:340px; background:rgba(0,180,255,0.13);  top:18%;     right:-70px;  animation-duration:12s; animation-delay:-5s; }
-    .o3 { width:300px; height:300px; background:rgba(118,255,3,0.08);  bottom:-60px; left:18%;    animation-duration:19s; animation-delay:-9s; }
-    .o4 { width:220px; height:220px; background:rgba(170,0,255,0.10);  bottom:20%;  right:5%;     animation-duration:10s; animation-delay:-3s; }
-    @keyframes orbDrift {
-      0%,100% { transform:translate(0,0) scale(1); }
-      25%     { transform:translate(20px,-28px) scale(1.07); }
-      50%     { transform:translate(-12px,16px) scale(0.93); }
-      75%     { transform:translate(10px,24px)  scale(1.05); }
-    }
-
-    /* ── GLASS ── */
-    .glass {
-      background:var(--glass-bg); backdrop-filter:var(--glass-blur);
-      -webkit-backdrop-filter:var(--glass-blur);
-      border:var(--glass-border); border-radius:var(--glass-radius);
-    }
-
-    /* ============================================================
-       HUD
-    ============================================================ */
-    #hud { position:fixed; inset:0; pointer-events:none; display:none; z-index:10; }
-    #hud.active { display:block; }
-
-    .hud-top {
-      position:absolute; top:0; left:0; right:0; height:70px;
-      display:flex; align-items:center; padding:0 14px; gap:12px;
-      background:linear-gradient(180deg,rgba(0,0,0,0.65) 0%,transparent 100%);
-    }
-
-    /* Coin pill */
-    .coin-pill {
-      display:flex; align-items:center; gap:8px; padding:8px 16px 8px 10px;
-      background:linear-gradient(135deg,rgba(255,215,0,0.2),rgba(255,215,0,0.07));
-      border:1.5px solid rgba(255,215,0,0.45); border-radius:50px;
-      backdrop-filter:blur(12px);
-    }
-    .coin-gem {
-      width:26px; height:26px; border-radius:50%; flex-shrink:0;
-      background:radial-gradient(circle at 35% 30%,#fffde7,#FFD700,#e65100);
-      border:2px solid rgba(255,215,0,0.9);
-      box-shadow:0 0 16px rgba(255,215,0,0.7),0 0 6px rgba(255,215,0,1);
-    }
-    #hud-coins {
-      font-family:'Orbitron',monospace; font-size:19px; font-weight:700;
-      color:var(--c-gold); letter-spacing:0.04em; min-width:30px;
-      text-shadow:0 0 16px rgba(255,215,0,0.8);
-    }
-
-    .score-center { flex:1; text-align:center; }
-    #hud-multiplier {
-      font-family:'Orbitron',monospace; font-size:12px; font-weight:700;
-      color:var(--c-multiplier); letter-spacing:0.15em; line-height:1;
-      text-shadow:0 0 12px rgba(118,255,3,0.9);
-    }
-    #hud-score {
-      font-family:'Orbitron',monospace; font-size:36px; font-weight:900;
-      color:#ffffff; letter-spacing:0.06em; line-height:1;
-      text-shadow:0 0 30px rgba(255,255,255,0.35),0 2px 0 rgba(0,0,0,0.6);
-    }
-    #hud-distance {
-      font-family:'Space Mono',monospace; font-size:11px; font-weight:700;
-      color:rgba(255,255,255,0.65); letter-spacing:0.1em;
-    }
-
-    .hud-pause-btn {
-      width:46px; height:46px; display:flex; align-items:center; justify-content:center;
-      font-size:17px; cursor:pointer; pointer-events:all; border-radius:14px; flex-shrink:0;
-      background:rgba(0,0,0,0.4); border:1.5px solid rgba(255,255,255,0.2);
-      backdrop-filter:blur(12px); transition:all 0.2s;
-    }
-    .hud-pause-btn:hover { background:rgba(255,255,255,0.15); border-color:rgba(255,255,255,0.5); }
-    .hud-pause-btn:active { transform:scale(0.9); }
-
-    /* Mission pill */
-    .mission-pill {
-      position:absolute; top:80px; left:14px; max-width:215px; padding:10px 14px;
-      cursor:pointer; pointer-events:all;
-      background:linear-gradient(135deg,rgba(0,0,0,0.55),rgba(0,0,0,0.3));
-      backdrop-filter:blur(14px);
-      border:1px solid rgba(255,255,255,0.12);
-      border-left:3px solid var(--c-board);
-      border-radius:0 14px 14px 0;
-      transition:background 0.2s;
-    }
-    .mission-pill:hover { background:linear-gradient(135deg,rgba(0,229,255,0.12),rgba(0,0,0,0.35)); }
-    .mp-label {
-      font-family:'Space Mono',monospace; font-size:8px; font-weight:700;
-      color:var(--c-board); text-transform:uppercase; letter-spacing:2px; margin-bottom:3px;
-    }
-    .mp-text {
-      font-family:'Inter',sans-serif; font-size:12px; font-weight:600;
-      color:rgba(255,255,255,0.92); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:6px;
-    }
-    .mp-bar-wrap { height:4px; background:rgba(255,255,255,0.08); border-radius:4px; overflow:hidden; }
-    .mp-bar-fill {
-      height:100%; border-radius:4px;
-      background:linear-gradient(90deg,var(--c-board),var(--c-multiplier));
-      transition:width 0.45s cubic-bezier(0.4,0,0.2,1);
-      box-shadow:0 0 8px rgba(0,229,255,0.6);
-    }
-
-    /* Expanded missions */
-    .mission-expanded {
-      position:absolute; top:80px; left:14px; width:235px; padding:14px;
-      display:none; pointer-events:all;
-      background:linear-gradient(135deg,rgba(0,0,0,0.75),rgba(0,0,0,0.55));
-      backdrop-filter:blur(16px);
-      border:1px solid rgba(255,255,255,0.14); border-left:3px solid var(--c-board);
-      border-radius:0 16px 16px 0;
-    }
-    .mission-expanded.open { display:block; }
-    .me-title { font-family:'Orbitron',monospace; font-size:10px; font-weight:700; color:var(--c-gold); text-transform:uppercase; letter-spacing:0.14em; margin-bottom:10px; }
-    .me-item { margin-bottom:10px; }
-    .me-row { font-family:'Inter',sans-serif; font-size:11px; font-weight:600; color:rgba(255,255,255,0.88); display:flex; justify-content:space-between; margin-bottom:4px; }
-    .me-row.done { color:var(--c-multiplier); }
-    .me-bar { height:4px; background:rgba(255,255,255,0.1); border-radius:4px; overflow:hidden; }
-    .me-fill { height:100%; border-radius:4px; background:linear-gradient(90deg,var(--c-board),var(--c-multiplier)); transition:width 0.4s; }
-    .me-fill.done { background:var(--c-multiplier); }
-
-    /* Right panel */
-    .hud-right { position:absolute; top:80px; right:14px; display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
-
-    .pu-slot {
-      display:flex; flex-direction:column; align-items:center; gap:5px;
-      opacity:0; transform:translateX(24px);
-      transition:opacity 0.35s cubic-bezier(0.34,1.56,0.64,1),transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
-      pointer-events:none;
-    }
-    .pu-slot.show { opacity:1; transform:translateX(0); }
-    .pu-icon {
-      width:58px; height:58px; border-radius:16px;
-      display:flex; align-items:center; justify-content:center; font-size:26px;
-      border:2px solid rgba(255,255,255,0.2); position:relative; overflow:visible;
-      box-shadow:0 4px 20px rgba(0,0,0,0.4);
-    }
-    .pu-icon.magnet   { background:linear-gradient(135deg,rgba(33,150,243,0.7),rgba(33,150,243,0.3));  border-color:rgba(33,150,243,0.85);  box-shadow:0 0 20px rgba(33,150,243,0.4); }
-    .pu-icon.jetpack  { background:linear-gradient(135deg,rgba(255,109,0,0.7),rgba(255,109,0,0.3));    border-color:rgba(255,109,0,0.85);   box-shadow:0 0 20px rgba(255,109,0,0.4); }
-    .pu-icon.sneakers { background:linear-gradient(135deg,rgba(0,200,83,0.7),rgba(0,200,83,0.3));      border-color:rgba(0,200,83,0.85);    box-shadow:0 0 20px rgba(0,200,83,0.4); }
-    .pu-icon.x2mult   { background:linear-gradient(135deg,rgba(170,0,255,0.7),rgba(170,0,255,0.3));    border-color:rgba(170,0,255,0.85);   box-shadow:0 0 20px rgba(170,0,255,0.4); }
-    .pu-ring-wrap { position:absolute; inset:-7px; pointer-events:none; }
-    .pu-ring-svg  { width:100%; height:100%; transform:rotate(-90deg); }
-    .pu-ring-track { stroke:rgba(255,255,255,0.08); fill:none; }
-    .pu-ring-fill  { fill:none; stroke-linecap:round; transition:stroke-dashoffset 0.12s linear; filter:drop-shadow(0 0 3px currentColor); }
-    .pu-timer {
-      font-family:'Space Mono',monospace; font-size:11px; font-weight:700;
-      color:rgba(255,255,255,0.85);
-      background:rgba(0,0,0,0.45); padding:2px 8px; border-radius:20px;
-    }
-
-    .board-btn-wrap { display:flex; flex-direction:column; align-items:center; gap:4px; }
-    .board-btn {
-      width:66px; height:66px; display:flex; align-items:center; justify-content:center;
-      font-size:30px; cursor:pointer; pointer-events:all; position:relative; border-radius:18px;
-      background:linear-gradient(135deg,rgba(0,229,255,0.18),rgba(0,229,255,0.06));
-      border:2px solid rgba(0,229,255,0.35);
-      box-shadow:0 4px 20px rgba(0,0,0,0.4);
-      transition:transform 0.12s cubic-bezier(0.34,1.56,0.64,1),box-shadow 0.2s;
-    }
-    .board-btn:active { transform:scale(0.86); }
-    .board-btn.active-board {
-      border-color:var(--c-board)!important;
-      box-shadow:0 0 32px rgba(0,229,255,0.75),0 0 12px rgba(0,229,255,0.5) inset;
-      background:linear-gradient(135deg,rgba(0,229,255,0.35),rgba(0,229,255,0.12));
-    }
-    .board-btn.empty  { opacity:0.3; cursor:not-allowed; }
-    .board-btn.warn   { animation:boardWarn 0.55s ease-in-out infinite; }
-    @keyframes boardWarn {
-      0%,100% { box-shadow:0 0 8px rgba(229,57,53,0.3); }
-      50%     { box-shadow:0 0 32px rgba(229,57,53,0.9),0 0 10px rgba(229,57,53,0.5) inset; }
-    }
-    .board-badge {
-      position:absolute; top:-6px; right:-6px;
-      background:var(--c-gold); color:#000;
-      font-family:'Orbitron',monospace; font-size:10px; font-weight:700;
-      min-width:20px; height:20px; border-radius:10px;
-      display:flex; align-items:center; justify-content:center; padding:0 4px;
-      border:2px solid rgba(0,0,0,0.5); box-shadow:0 0 10px rgba(255,215,0,0.6);
-    }
-    .board-timer { font-family:'Space Mono',monospace; font-size:11px; color:var(--c-board); text-align:center; min-height:16px; text-shadow:0 0 8px rgba(0,229,255,0.8); }
-
-    /* Word hunt */
-    .word-hunt {
-      position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
-      display:flex; gap:6px; align-items:center;
-      background:rgba(0,0,0,0.45); border:1px solid rgba(255,255,255,0.12);
-      border-radius:50px; padding:8px 16px; backdrop-filter:blur(12px);
-    }
-    .letter-slot {
-      width:32px; height:36px; display:flex; align-items:center; justify-content:center;
-      font-family:'Orbitron',monospace; font-size:14px; font-weight:700;
-      color:rgba(255,255,255,0.65); border:1.5px solid rgba(255,255,255,0.15);
-      border-radius:8px; background:rgba(0,0,0,0.3);
-      transition:all 0.35s cubic-bezier(0.34,1.56,0.64,1);
-    }
-    .letter-slot.found {
-      color:var(--c-gold); border-color:var(--c-gold); background:rgba(255,215,0,0.2);
-      box-shadow:0 0 16px rgba(255,215,0,0.6),0 0 6px rgba(255,215,0,0.9) inset;
-      text-shadow:0 0 12px rgba(255,215,0,1); transform:scale(1.14) translateY(-2px);
-    }
-
-    #inspector-dist {
-      position:absolute; bottom:64px; left:50%; transform:translateX(-50%);
-      font-family:'Inter',sans-serif; font-size:11px; font-weight:700;
-      color:rgba(255,255,255,0.45); pointer-events:none; white-space:nowrap;
-      background:rgba(0,0,0,0.35); padding:3px 10px; border-radius:20px;
-    }
-    .controls-hint {
-      position:absolute; bottom:64px; right:16px;
-      font-family:'Space Mono',monospace; font-size:9px; color:rgba(255,255,255,0.25);
-      text-align:right; line-height:1.8; pointer-events:none;
-    }
-
-    /* ============================================================
-       OVERLAYS
-    ============================================================ */
-    #mission-banner {
-      position:fixed; top:-100px; left:0; right:0; z-index:50;
-      display:flex; justify-content:center; pointer-events:none;
-      transition:top 0.44s cubic-bezier(0.34,1.56,0.64,1);
-    }
-    #mission-banner.show { top:78px; }
-    .mb-inner {
-      padding:11px 28px; border-radius:50px;
-      border:1.5px solid var(--c-multiplier);
-      display:flex; align-items:center; gap:12px;
-      background:linear-gradient(135deg,rgba(118,255,3,0.15),rgba(118,255,3,0.05));
-      backdrop-filter:blur(16px);
-      box-shadow:0 0 30px rgba(118,255,3,0.35),0 4px 20px rgba(0,0,0,0.5);
-    }
-    .mb-text {
-      font-family:'Orbitron',monospace; font-size:13px; font-weight:700;
-      color:var(--c-multiplier); text-transform:uppercase; letter-spacing:0.12em;
-    }
-    .mb-mult {
-      font-family:'Orbitron',monospace; font-size:13px; font-weight:700;
-      color:#000; background:var(--c-multiplier);
-      padding:3px 10px; border-radius:20px; box-shadow:0 0 12px rgba(118,255,3,0.6);
-    }
-
-    #screen-flash { position:fixed; inset:0; z-index:45; pointer-events:none; opacity:0; }
-
-    .coin-float {
-      position:fixed; font-family:'Orbitron',monospace; font-size:15px; font-weight:700;
-      color:var(--c-gold); text-shadow:0 0 10px rgba(255,215,0,0.9);
-      pointer-events:none; z-index:40;
-      animation:coinFloat 0.7s cubic-bezier(0.4,0,0.2,1) forwards;
-    }
-    @keyframes coinFloat {
-      0%   { opacity:1; transform:translateY(0) scale(1.3); }
-      100% { opacity:0; transform:translateY(-50px) scale(0.85); }
-    }
-
-    #board-label {
-      position:fixed; bottom:140px; left:50%; transform:translateX(-50%);
-      font-family:'Orbitron',monospace; font-size:13px; font-weight:700; letter-spacing:0.18em;
-      color:var(--c-board); text-shadow:0 0 18px rgba(0,229,255,1);
-      background:rgba(0,229,255,0.1); border:1px solid rgba(0,229,255,0.35);
-      padding:6px 18px; border-radius:50px; backdrop-filter:blur(10px);
-      z-index:40; pointer-events:none; opacity:0;
-    }
-    #board-label.show { animation:blAnim 1.3s ease forwards; }
-    @keyframes blAnim {
-      0%   { opacity:0; transform:translateX(-50%) translateY(10px); }
-      15%  { opacity:1; transform:translateX(-50%) translateY(0); }
-      80%  { opacity:1; }
-      100% { opacity:0; transform:translateX(-50%) translateY(-8px); }
-    }
-
-    .pulse { animation:distPulse 0.4s cubic-bezier(0.34,1.56,0.64,1); }
-    @keyframes distPulse { 0%,100%{transform:scale(1);}  50%{transform:scale(1.25);color:var(--c-board);} }
-
-    #toast-container {
-      position:fixed; top:78px; left:50%; transform:translateX(-50%);
-      z-index:200; pointer-events:none;
-      display:flex; flex-direction:column; align-items:center; gap:8px;
-    }
-    .toast {
-      background:linear-gradient(135deg,rgba(0,0,0,0.75),rgba(0,0,0,0.55));
-      backdrop-filter:blur(16px); border:1.5px solid rgba(255,255,255,0.18);
-      border-radius:50px; padding:9px 22px;
-      font-family:'Orbitron',monospace; font-size:13px; font-weight:700; letter-spacing:0.06em;
-      box-shadow:0 4px 24px rgba(0,0,0,0.5);
-      animation:toastIn 0.32s cubic-bezier(0.34,1.56,0.64,1),
-                toastOut 0.38s cubic-bezier(0.4,0,0.2,1) 1.7s forwards;
-    }
-    @keyframes toastIn  { from{opacity:0;transform:scale(0.8) translateY(-8px);}  to{opacity:1;transform:scale(1) translateY(0);} }
-    @keyframes toastOut { to{opacity:0;transform:scale(0.85) translateY(-10px);} }
-
-    #word-complete {
-      position:fixed; top:50%; left:50%;
-      transform:translate(-50%,-50%) scale(0); z-index:150;
-      padding:28px 48px; text-align:center;
-      background:linear-gradient(135deg,rgba(0,0,0,0.85),rgba(0,0,0,0.65));
-      backdrop-filter:blur(20px);
-      border:2px solid rgba(255,215,0,0.5); border-radius:24px;
-      box-shadow:0 0 80px rgba(255,215,0,0.35),0 0 160px rgba(255,215,0,0.15);
-      transition:transform 0.48s cubic-bezier(0.34,1.56,0.64,1);
-    }
-    #word-complete.show { transform:translate(-50%,-50%) scale(1); }
-    .wc-label  { font-family:'Space Mono',monospace; font-size:10px; color:rgba(255,215,0,0.7); letter-spacing:0.3em; margin-bottom:6px; text-transform:uppercase; }
-    .wc-word   { font-family:'Orbitron',monospace; font-size:44px; font-weight:900; color:var(--c-gold); text-shadow:0 0 40px rgba(255,215,0,0.8); letter-spacing:0.2em; }
-    .wc-reward { font-family:'Inter',sans-serif; font-size:13px; color:rgba(255,255,255,0.75); margin-top:8px; }
-
-    /* ============================================================
-       SCREENS
-    ============================================================ */
-    .screen {
-      position:fixed; inset:0; z-index:100;
-      display:flex; flex-direction:column; align-items:center; justify-content:center;
-      background:var(--screen-bg);
-    }
-
-    /* ── MAIN MENU ── */
-    #menu-screen { overflow:hidden; }
-    #menu-screen::before {
-      content:''; position:absolute; inset:0; pointer-events:none; z-index:0;
-      background-image:
-        radial-gradient(1px 1px at 18% 28%,rgba(255,255,255,0.55),transparent),
-        radial-gradient(1px 1px at 78% 14%,rgba(255,255,255,0.45),transparent),
-        radial-gradient(1.5px 1.5px at 44% 58%,rgba(255,255,255,0.4),transparent),
-        radial-gradient(1px 1px at 63% 78%,rgba(255,255,255,0.5),transparent),
-        radial-gradient(1px 1px at 9% 68%,rgba(255,255,255,0.3),transparent),
-        radial-gradient(1.5px 1.5px at 88% 48%,rgba(255,255,255,0.4),transparent),
-        radial-gradient(1px 1px at 33% 18%,rgba(255,255,255,0.5),transparent),
-        radial-gradient(1px 1px at 53% 88%,rgba(255,255,255,0.3),transparent),
-        radial-gradient(1.5px 1.5px at 73% 38%,rgba(255,255,255,0.45),transparent),
-        radial-gradient(1px 1px at 13% 48%,rgba(255,255,255,0.35),transparent),
-        radial-gradient(1px 1px at 92% 72%,rgba(255,255,255,0.4),transparent),
-        radial-gradient(1px 1px at 28% 85%,rgba(255,255,255,0.3),transparent);
-    }
-
-    .menu-orbs { position:absolute; inset:0; pointer-events:none; z-index:1; }
-    .mo { position:absolute; border-radius:50%; filter:blur(110px); animation:orbDrift 15s ease-in-out infinite; }
-    .mo1{ width:450px; height:450px; background:rgba(255,140,0,0.18);  top:-120px; left:-100px; }
-    .mo2{ width:350px; height:350px; background:rgba(0,180,255,0.14);  top:20%;    right:-80px;  animation-delay:-6s; }
-    .mo3{ width:300px; height:300px; background:rgba(118,255,3,0.09);  bottom:-70px; left:22%;   animation-delay:-10s; }
-
-    .menu-content {
-      position:relative; z-index:2;
-      width:100%; max-width:460px;
-      padding:28px 22px 40px;
-      display:flex; flex-direction:column; gap:18px;
-      overflow-y:auto; max-height:100vh;
-    }
-
-    /* Logo */
-    .game-logo { text-align:center; margin-bottom:4px; }
-    .logo-eyebrow {
-      font-family:'Space Mono',monospace; font-size:10px;
-      color:rgba(255,255,255,0.5); letter-spacing:0.35em;
-      text-transform:uppercase; margin-bottom:6px;
-    }
-    .logo-main {
-      font-family:'Orbitron',monospace; font-size:64px; font-weight:900;
-      line-height:0.95; letter-spacing:0.05em;
-      background:linear-gradient(135deg,#FFE57F 0%,#FFD700 30%,#FF8C00 65%,#FF4500 100%);
-      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
-      filter:drop-shadow(0 6px 24px rgba(255,140,0,0.65));
-    }
-    .logo-sub {
-      font-family:'Orbitron',monospace; font-size:22px; font-weight:700;
-      color:rgba(255,255,255,0.9); letter-spacing:0.4em; text-transform:uppercase; margin-top:-2px;
-      text-shadow:0 0 30px rgba(255,255,255,0.4),0 2px 0 rgba(0,0,0,0.5);
-    }
-    .logo-underline {
-      width:60px; height:3px; margin:10px auto 0;
-      background:linear-gradient(90deg,transparent,var(--c-gold),transparent);
-      border-radius:2px;
-    }
-
-    /* Stats */
-    .stats-row { display:flex; gap:10px; justify-content:center; }
-    .stat-glass {
-      padding:10px 18px; text-align:center; flex:1;
-      background:linear-gradient(135deg,rgba(255,255,255,0.1),rgba(255,255,255,0.04));
-      backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.18); border-radius:16px;
-    }
-    .stat-label { font-family:'Space Mono',monospace; font-size:8px; font-weight:700; color:rgba(255,255,255,0.5); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:3px; }
-    .stat-val   { font-family:'Orbitron',monospace; font-size:18px; font-weight:700; color:var(--c-gold); letter-spacing:0.04em; text-shadow:0 0 14px rgba(255,215,0,0.6); }
-
-    /* Play button */
-    .btn-play {
-      width:100%; padding:20px;
-      font-family:'Orbitron',monospace; font-size:21px; font-weight:900;
-      letter-spacing:0.25em; text-transform:uppercase; color:#ffffff;
-      background:#1a0a00;
-      background-image:linear-gradient(135deg,#FF8C00 0%,#FF4500 100%);
-      border:none; border-radius:22px; cursor:pointer;
-      box-shadow:0 0 40px rgba(255,100,0,0.5),0 8px 24px rgba(0,0,0,0.5);
-      text-shadow:0 2px 8px rgba(0,0,0,0.9);
-      transition:transform 0.15s,box-shadow 0.2s; pointer-events:all;
-      animation:btnPulse 2.4s ease-in-out infinite;
-      position:relative; overflow:hidden;
-    }
-    .btn-play::after {
-      content:''; position:absolute; top:0; left:-100%; width:60%; height:100%;
-      background:linear-gradient(90deg,transparent,rgba(255,255,255,0.15),transparent);
-      animation:btnSheen 3s ease-in-out infinite;
-    }
-    @keyframes btnSheen { 0%{left:-100%;} 50%,100%{left:150%;} }
-    .btn-play:hover  { transform:translateY(-3px); box-shadow:0 0 60px rgba(255,100,0,0.7),0 12px 28px rgba(0,0,0,0.5); }
-    .btn-play:active { transform:scale(0.97); animation:none; }
-    @keyframes btnPulse {
-      0%,100% { box-shadow:0 0 30px rgba(255,100,0,0.4),0 8px 24px rgba(0,0,0,0.5); }
-      50%     { box-shadow:0 0 58px rgba(255,100,0,0.7),0 8px 24px rgba(0,0,0,0.5); }
-    }
-
-    /* Tabs */
-    .menu-tabs { display:flex; gap:6px; justify-content:center; }
-    .tab-btn {
-      padding:10px 20px; font-family:'Inter',sans-serif; font-size:13px; font-weight:700;
-      background:rgba(0,0,0,0.7); border:1.5px solid rgba(255,255,255,0.18);
-      border-radius:50px; color:#ffffff;
-      cursor:pointer; pointer-events:all; backdrop-filter:blur(10px);
-      transition:all 0.22s cubic-bezier(0.4,0,0.2,1);
-    }
-    .tab-btn.active,.tab-btn:hover {
-      background:rgba(0,229,255,0.15); border-color:rgba(0,229,255,0.6);
-      color:#ffffff; box-shadow:0 0 16px rgba(0,229,255,0.25);
-    }
-    .tab-panel { display:none; }
-    .tab-panel.active { display:block; }
-
-    /* Characters */
-    .char-grid { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; padding-top:4px; }
-    .char-card {
-      width:98px; padding:14px 8px 12px; text-align:center;
-      cursor:pointer; pointer-events:all; border-radius:20px;
-      background:linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03));
-      border:1.5px solid rgba(255,255,255,0.12); backdrop-filter:blur(10px);
-      transition:all 0.28s cubic-bezier(0.34,1.56,0.64,1);
-    }
-    .char-card:hover { transform:translateY(-5px) scale(1.02); border-color:rgba(255,255,255,0.28); box-shadow:0 8px 24px rgba(0,0,0,0.4); }
-    .char-card.selected { border-color:var(--c-gold)!important; background:linear-gradient(135deg,rgba(255,215,0,0.18),rgba(255,215,0,0.06))!important; box-shadow:0 0 20px rgba(255,215,0,0.3); }
-    .char-avatar { width:56px; height:56px; border-radius:50%; margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:28px; border:2px solid rgba(255,255,255,0.2); box-shadow:0 4px 16px rgba(0,0,0,0.4); }
-    .char-name   { font-family:'Orbitron',monospace; font-size:11px; font-weight:700; color:#ffffff; letter-spacing:0.04em; margin-bottom:3px; }
-    .char-ability{ font-family:'Inter',sans-serif; font-size:9px; color:rgba(255,255,255,0.6); margin-bottom:5px; }
-    .char-status { font-family:'Inter',sans-serif; font-size:10px; font-weight:700; color:var(--c-done); }
-    .char-status.locked { color:rgba(255,255,255,0.45); }
-
-    /* Themes */
-    .theme-grid { display:flex; gap:12px; justify-content:center; padding-top:4px; }
-    .theme-card {
-      width:100px; padding:12px 10px; text-align:center; cursor:pointer; border-radius:18px; pointer-events:all;
-      background:linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03));
-      border:1.5px solid rgba(255,255,255,0.12); backdrop-filter:blur(10px);
-      transition:all 0.25s cubic-bezier(0.34,1.56,0.64,1);
-    }
-    .theme-card:hover { transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,0.4); }
-    .theme-card.selected { border-color:var(--c-gold)!important; box-shadow:0 0 20px rgba(255,215,0,0.3); }
-    .theme-swatch { width:70px; height:44px; border-radius:10px; margin:0 auto 8px; border:1px solid rgba(255,255,255,0.18); box-shadow:0 2px 8px rgba(0,0,0,0.3); }
-    .theme-name { font-family:'Orbitron',monospace; font-size:10px; font-weight:700; color:rgba(255,255,255,0.9); letter-spacing:0.05em; }
-
-    /* Missions */
-    #menu-missions { text-align:left; max-height:170px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.12) transparent; padding-top:4px; }
-    .mm-header { font-family:'Orbitron',monospace; font-size:11px; font-weight:700; color:var(--c-gold); text-transform:uppercase; letter-spacing:0.12em; margin-bottom:12px; }
-    .mm-item { margin-bottom:12px; }
-    .mm-row  { font-family:'Inter',sans-serif; font-size:12px; font-weight:600; color:rgba(255,255,255,0.85); display:flex; justify-content:space-between; margin-bottom:4px; }
-
-    /* ── GAME OVER ── */
-    #gameover-screen { display:none; }
-    #gameover-screen.active { display:flex; }
-    .go-panel {
-      width:100%; max-width:410px; padding:30px 26px 24px; margin:0 18px;
-      background:linear-gradient(160deg,rgba(255,255,255,0.1),rgba(255,255,255,0.04));
-      backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.18);
-      border-radius:28px; box-shadow:0 24px 80px rgba(0,0,0,0.6);
-    }
-    .go-eyebrow { font-family:'Space Mono',monospace; font-size:10px; color:rgba(255,255,255,0.5); letter-spacing:0.3em; text-transform:uppercase; margin-bottom:4px; text-align:center; }
-    .go-score   { font-family:'Orbitron',monospace; font-size:56px; font-weight:900; color:var(--c-gold); text-shadow:0 0 40px rgba(255,215,0,0.6),0 0 80px rgba(255,215,0,0.25); letter-spacing:0.06em; text-align:center; line-height:1; }
-    .go-best    { font-family:'Orbitron',monospace; font-size:13px; font-weight:700; color:var(--c-multiplier); height:22px; margin-top:5px; text-align:center; }
-    .go-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:18px 0; }
-    .go-stat  { padding:14px 12px; border-radius:16px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); }
-    .go-stat-icon  { font-size:16px; margin-bottom:3px; }
-    .go-stat-val   { font-family:'Orbitron',monospace; font-size:20px; font-weight:700; color:#ffffff; letter-spacing:0.04em; }
-    .go-stat-label { font-family:'Space Mono',monospace; font-size:9px; color:rgba(255,255,255,0.5); text-transform:uppercase; letter-spacing:0.8px; }
-    .go-missions { margin-bottom:16px; }
-    .go-m-title  { font-family:'Space Mono',monospace; font-size:9px; color:rgba(255,255,255,0.45); text-transform:uppercase; letter-spacing:0.25em; margin-bottom:8px; text-align:center; }
-    .go-m-row    { display:flex; justify-content:space-between; align-items:center; padding:6px 12px; border-radius:10px; margin-bottom:5px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.07); }
-    .go-m-text   { font-family:'Inter',sans-serif; font-size:11px; color:rgba(255,255,255,0.82); }
-    .go-m-bar-wrap { width:64px; height:4px; background:rgba(255,255,255,0.1); border-radius:4px; overflow:hidden; }
-    .go-m-bar    { height:100%; border-radius:4px; transition:width 0.5s; }
-    .go-mult-row   { text-align:center; margin-bottom:18px; }
-    .go-mult-label { font-family:'Space Mono',monospace; font-size:9px; color:rgba(255,255,255,0.45); text-transform:uppercase; letter-spacing:0.15em; }
-    .go-mult-val   { font-family:'Orbitron',monospace; font-size:28px; font-weight:900; color:var(--c-multiplier); text-shadow:0 0 20px rgba(118,255,3,0.6); letter-spacing:0.1em; }
-    .go-btns { display:flex; flex-direction:column; gap:10px; }
-
-    .btn-play-again {
-      padding:17px; font-family:'Orbitron',monospace; font-size:17px; font-weight:900;
-      letter-spacing:0.18em; text-transform:uppercase; color:#ffffff;
-      background:#1a0a00; background-image:linear-gradient(135deg,#FF8C00,#FF4500);
-      border:none; border-radius:18px; cursor:pointer;
-      box-shadow:0 0 32px rgba(255,100,0,0.5),0 6px 20px rgba(0,0,0,0.5);
-      text-shadow:0 2px 8px rgba(0,0,0,0.9);
-      transition:transform 0.15s,box-shadow 0.2s; pointer-events:all;
-      animation:btnPulse 2.4s ease-in-out infinite;
-    }
-    .btn-play-again:hover  { transform:translateY(-2px); box-shadow:0 0 52px rgba(255,100,0,0.7); }
-    .btn-play-again:active { transform:scale(0.97); animation:none; }
-
-    .btn-secondary {
-      padding:13px; font-family:'Orbitron',monospace; font-size:13px; font-weight:700;
-      letter-spacing:0.1em; color:#ffffff;
-      background:rgba(0,0,0,0.35); border:1.5px solid rgba(255,255,255,0.25);
-      border-radius:16px; cursor:pointer; transition:all 0.2s; pointer-events:all;
-      backdrop-filter:blur(10px);
-    }
-    .btn-secondary:hover { background:rgba(0,0,0,0.5); color:#fff; border-color:rgba(255,255,255,0.5); }
-
-    /* ── PAUSE ── */
-    #pause-screen { display:none; background:rgba(6,13,36,0.92); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }
-    #pause-screen.active { display:flex; }
-    .pause-panel {
-      width:320px; padding:36px 28px; text-align:center;
-      background:linear-gradient(135deg,rgba(255,255,255,0.1),rgba(255,255,255,0.04));
-      backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.18);
-      border-radius:28px; box-shadow:0 24px 80px rgba(0,0,0,0.7);
-    }
-    .pause-title { font-family:'Orbitron',monospace; font-size:32px; font-weight:900; color:#ffffff; letter-spacing:0.2em; margin-bottom:6px; text-shadow:0 0 30px rgba(255,255,255,0.3); }
-    .pause-sub   { font-family:'Space Mono',monospace; font-size:12px; color:rgba(255,255,255,0.55); margin-bottom:28px; }
-    .btn-resume  {
-      width:100%; padding:17px; margin-bottom:12px;
-      font-family:'Orbitron',monospace; font-size:17px; font-weight:900; letter-spacing:0.18em;
-      color:#ffffff; background:#1a0a00;
-      background-image:linear-gradient(135deg,#FF8C00,#FF4500);
-      border:none; border-radius:18px; cursor:pointer;
-      box-shadow:0 0 32px rgba(255,100,0,0.5),0 6px 20px rgba(0,0,0,0.5);
-      text-shadow:0 2px 8px rgba(0,0,0,0.9);
-      transition:transform 0.1s; pointer-events:all;
-    }
-    .btn-resume:active { transform:scale(0.97); }
-
-    /* Accessibility */
-    @media (prefers-reduced-motion:reduce) {
-      .orb,.mo,.btn-play,.btn-play-again { animation:none!important; }
-      .btn-play::after { display:none; }
-      #screen-flash { display:none!important; }
-      .toast { animation:none!important; opacity:1; }
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Outfit:wght@500;700;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
-
-  <canvas id="game-canvas"></canvas>
-
-  <div id="ambient-layer" aria-hidden="true">
-    <div class="orb o1"></div><div class="orb o2"></div>
-    <div class="orb o3"></div><div class="orb o4"></div>
-  </div>
+  <canvas id="game-canvas" aria-label="Subway Runner 3D game world"></canvas>
 
   <div id="screen-flash" aria-hidden="true"></div>
-  <div id="board-label">🛹 BOARD ACTIVE</div>
+  <div id="toast-container" aria-live="polite"></div>
 
-  <div id="mission-banner">
+  <div id="mission-banner" role="status" aria-live="polite">
     <div class="mb-inner">
-      <span>✓</span>
-      <span class="mb-text">Mission Complete</span>
-      <span class="mb-mult" id="mb-mult-val">×2</span>
+      <span class="mb-badge">MISSION SET CLEAR</span>
+      <span id="mb-text">×2 MULTIPLIER!</span>
     </div>
   </div>
 
-  <div id="toast-container"></div>
-
-  <div id="word-complete">
-    <div class="wc-label">Daily Word Found</div>
+  <div id="word-complete" role="status" aria-live="polite">
+    <div class="wc-eyebrow">DAILY WORD COMPLETE</div>
     <div class="wc-word" id="wc-word">SUBWAY</div>
-    <div class="wc-reward">+200 coins · Mystery Box!</div>
+    <div class="wc-reward">+200 Coins · +1,000× Score Bonus!</div>
   </div>
 
-  <!-- HUD -->
+  <!-- ── IN-GAME HUD ── -->
   <div id="hud">
-    <div class="hud-top">
-      <div class="coin-pill">
-        <div class="coin-gem"></div>
+    <header class="hud-top">
+      <div class="coin-pill" aria-label="Coins collected this run">
+        <span class="coin-dot" aria-hidden="true"></span>
         <span id="hud-coins">0</span>
       </div>
+
       <div class="score-center">
-        <div id="hud-multiplier">×1</div>
-        <div id="hud-score">000000</div>
-        <div id="hud-distance">0m</div>
+        <div class="score-meta">
+          <span id="hud-mult" class="mult-pill">×1</span>
+          <span id="hud-distance" class="dist-text">0m</span>
+        </div>
+        <div id="hud-score" class="score-num">000000</div>
       </div>
-      <button class="hud-pause-btn" id="pause-btn" title="Pause (Esc)">⏸</button>
-    </div>
 
-    <div class="mission-pill" id="mission-pill">
-      <div class="mp-label">Mission</div>
-      <div class="mp-text" id="mp-text">Loading...</div>
-      <div class="mp-bar-wrap"><div class="mp-bar-fill" id="mp-fill" style="width:0%"></div></div>
-    </div>
+      <div class="hud-actions">
+        <button type="button" class="icon-btn" id="mute-btn" title="Toggle Audio (M)" aria-label="Mute audio">🔊</button>
+        <button type="button" class="icon-btn" id="pause-btn" title="Pause (Esc)" aria-label="Pause game">⏸</button>
+      </div>
+    </header>
 
-    <div class="mission-expanded" id="hud-missions">
-      <div class="me-title">📋 Missions</div>
-      <div id="mission-list"></div>
+    <div class="hud-left">
+      <button type="button" class="mission-pill" id="mission-pill" aria-expanded="false" aria-controls="hud-missions">
+        <span class="mp-label">ACTIVE MISSION</span>
+        <span class="mp-text" id="mp-text">Loading…</span>
+        <span class="mp-bar"><span id="mp-fill" style="width:0%"></span></span>
+      </button>
+      <div class="mission-drawer" id="hud-missions">
+        <div class="md-head">Missions</div>
+        <div id="mission-list"></div>
+      </div>
+      <div id="pu-rack" class="pu-rack" aria-label="Active power-ups"></div>
     </div>
 
     <div class="hud-right">
-      <div class="pu-slot" id="pu-slot">
-        <div class="pu-icon" id="pu-icon">
-          <span id="pu-emoji">⚡</span>
-          <div class="pu-ring-wrap">
-            <svg class="pu-ring-svg" viewBox="0 0 66 66">
-              <circle class="pu-ring-track" cx="33" cy="33" r="28" stroke-width="3"/>
-              <circle class="pu-ring-fill" id="pu-ring" cx="33" cy="33" r="28"
-                      stroke-width="3" stroke="#fff" stroke-dasharray="175.9" stroke-dashoffset="0"/>
-            </svg>
-          </div>
-        </div>
-        <div class="pu-timer" id="pu-timer">10s</div>
+      <button type="button" class="board-btn" id="board-btn" title="Activate Hoverboard (Space / Double-tap)" aria-label="Activate hoverboard">
+        <span class="board-emoji" aria-hidden="true">🛹</span>
+        <span class="board-badge" id="board-count">3</span>
+      </button>
+      <div class="board-timer" id="board-timer"></div>
+    </div>
+
+    <footer class="hud-bottom">
+      <div id="inspector-pill" class="inspector-pill warn">👮 Inspector chasing</div>
+      <div class="word-hunt" id="hud-word" aria-label="Daily word hunt"></div>
+      <div class="controls-strip" aria-hidden="true">
+        <span>← → Lane</span>
+        <span>↑ Jump</span>
+        <span>↓ Roll</span>
+        <span>Space Board</span>
       </div>
-      <div class="board-btn-wrap">
-        <button class="board-btn" id="board-btn" title="SPACE = Hoverboard">
-          🛹<div class="board-badge" id="board-count">3</div>
+      <div class="touch-pad" aria-label="Touch controls">
+        <button type="button" id="touch-left" aria-label="Move left">◀</button>
+        <button type="button" id="touch-jump" aria-label="Jump">▲</button>
+        <button type="button" id="touch-roll" aria-label="Roll">▼</button>
+        <button type="button" id="touch-right" aria-label="Move right">▶</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ── MAIN MENU (floats cleanly over live 3D runner scene!) ── -->
+  <main class="screen menu-screen active" id="menu-screen">
+    <div class="menu-topbar">
+      <div class="stat-chip"><span>BEST</span><strong id="menu-best">0</strong></div>
+      <div class="stat-chip coin-chip"><span class="coin-dot small" aria-hidden="true"></span><strong id="menu-coins">0</strong></div>
+      <div class="stat-chip mult-chip"><span>MULT</span><strong id="menu-mult">×1</strong></div>
+      <div class="stat-chip"><span>🛹</span><strong id="menu-boards">3</strong></div>
+      <div class="menu-util">
+        <button type="button" class="icon-btn" id="mute-btn-menu" aria-label="Mute audio">🔊</button>
+        <button type="button" class="pill-btn-sm" id="motion-btn-menu">Motion: Full</button>
+      </div>
+    </div>
+
+    <div class="menu-hero">
+      <h1 class="brand-title">
+        <span class="brand-top">SUBWAY</span>
+        <span class="brand-sub">RUNNER</span>
+      </h1>
+    </div>
+
+    <div class="menu-bottom">
+      <div class="world-row" id="menu-worlds" role="group" aria-label="Choose world theme"></div>
+      <div class="menu-cta-row">
+        <button type="button" class="btn-secondary-glass" id="drawer-open-btn">
+          SHOP &amp; GARAGE
         </button>
-        <div class="board-timer" id="board-timer"></div>
+        <button type="button" class="btn-play" id="play-btn">
+          TAP TO RUN
+        </button>
+      </div>
+      <p class="menu-keys">Arrow Keys / WASD · Space = Hoverboard · Esc = Pause</p>
+    </div>
+  </main>
+
+  <!-- ── SHOP & GARAGE DRAWER ── -->
+  <aside class="drawer" id="drawer" aria-hidden="true" aria-label="Shop and Garage">
+    <div class="drawer-sheet">
+      <div class="drawer-head">
+        <div>
+          <h2>Shop &amp; Garage</h2>
+          <p class="drawer-sub">Balance: <strong id="drawer-coins">0</strong> coins</p>
+        </div>
+        <button type="button" class="icon-btn" id="drawer-close-btn" aria-label="Close shop">✕</button>
+      </div>
+      <div class="drawer-tabs" role="tablist">
+        <button type="button" class="drawer-tab active" role="tab" aria-selected="true" data-tab="characters">Runners</button>
+        <button type="button" class="drawer-tab" role="tab" aria-selected="false" data-tab="boards">Boards</button>
+        <button type="button" class="drawer-tab" role="tab" aria-selected="false" data-tab="upgrades">Upgrades</button>
+        <button type="button" class="drawer-tab" role="tab" aria-selected="false" data-tab="worlds">Worlds</button>
+        <button type="button" class="drawer-tab" role="tab" aria-selected="false" data-tab="missions">Missions</button>
+      </div>
+      <div class="drawer-body">
+        <section class="drawer-panel active" id="panel-characters"><div class="card-grid" id="char-grid"></div></section>
+        <section class="drawer-panel" id="panel-boards"><div id="board-grid"></div></section>
+        <section class="drawer-panel" id="panel-upgrades"><div class="upgrade-list" id="upgrade-grid"></div></section>
+        <section class="drawer-panel" id="panel-worlds"><div class="card-grid" id="world-grid"></div></section>
+        <section class="drawer-panel" id="panel-missions"><div id="drawer-missions"></div></section>
       </div>
     </div>
+  </aside>
 
-    <div class="word-hunt" id="hud-word"></div>
-    <div id="inspector-dist">👮 Inspector chasing...</div>
-    <div class="controls-hint">← → Move<br>↑ Jump · ↓ Roll<br>SPACE Board</div>
+  <!-- ── PAUSE OVERLAY ── -->
+  <div class="screen overlay-screen" id="pause-screen" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="panel-card">
+      <h2 id="pause-title" class="panel-title">PAUSED</h2>
+      <p class="panel-sub" id="pause-score">Score: 0</p>
+      <div class="panel-btns">
+        <button type="button" class="btn-play compact" id="resume-btn">RESUME</button>
+        <button type="button" class="btn-secondary-glass" id="motion-btn">Motion: Full</button>
+        <button type="button" class="btn-secondary-glass" id="menu-btn-pause">Main Menu</button>
+      </div>
+    </div>
   </div>
 
-  <!-- MAIN MENU -->
-  <div class="screen" id="menu-screen">
-    <div class="menu-orbs" aria-hidden="true">
-      <div class="mo mo1"></div><div class="mo mo2"></div><div class="mo mo3"></div>
-    </div>
-    <div class="menu-content">
-      <div class="game-logo">
-        <div class="logo-eyebrow">🚇 Endless Runner</div>
-        <div class="logo-main">SUBWAY</div>
-        <div class="logo-sub">RUNNER</div>
-        <div class="logo-underline"></div>
-      </div>
-      <div class="stats-row">
-        <div class="stat-glass"><div class="stat-label">Best</div><div class="stat-val" id="menu-best">0</div></div>
-        <div class="stat-glass"><div class="stat-label">Coins</div><div class="stat-val" id="menu-coins">0</div></div>
-        <div class="stat-glass"><div class="stat-label">Multiplier</div><div class="stat-val" id="menu-mult">×1</div></div>
-      </div>
-      <button class="btn-play" id="play-btn">▶ RUN</button>
-      <div class="menu-tabs">
-        <button class="tab-btn active" data-tab="characters">👤 Characters</button>
-        <button class="tab-btn" data-tab="themes">🌍 World</button>
-        <button class="tab-btn" data-tab="missions">📋 Missions</button>
-      </div>
-      <div class="tab-panel active" id="tab-characters"><div class="char-grid" id="char-grid"></div></div>
-      <div class="tab-panel" id="tab-themes"><div class="theme-grid" id="theme-grid"></div></div>
-      <div class="tab-panel" id="tab-missions"><div id="menu-missions"></div></div>
-    </div>
-  </div>
-
-  <!-- GAME OVER -->
-  <div class="screen" id="gameover-screen">
-    <div class="go-panel">
-      <div class="go-eyebrow">Run Complete</div>
+  <!-- ── GAME OVER OVERLAY ── -->
+  <div class="screen overlay-screen" id="gameover-screen" role="dialog" aria-modal="true" aria-labelledby="go-title">
+    <div class="panel-card go-card">
+      <div class="go-eyebrow" id="go-title">RUN COMPLETE</div>
       <div class="go-score" id="go-score">0</div>
       <div class="go-best" id="go-best"></div>
-      <div class="go-stats">
-        <div class="go-stat"><div class="go-stat-icon">📏</div><div class="go-stat-val" id="go-dist">0m</div><div class="go-stat-label">Distance</div></div>
-        <div class="go-stat"><div class="go-stat-icon">🪙</div><div class="go-stat-val" id="go-coins">0</div><div class="go-stat-label">Coins</div></div>
+      <div class="go-grid">
+        <div class="go-stat"><span>DISTANCE</span><strong id="go-dist">0m</strong></div>
+        <div class="go-stat"><span>COINS</span><strong id="go-coins">+0</strong></div>
+        <div class="go-stat"><span>NEAR MISS</span><strong id="go-nearmiss">0</strong></div>
+        <div class="go-stat"><span>MULTIPLIER</span><strong id="go-mult">×1</strong></div>
       </div>
-      <div class="go-missions">
-        <div class="go-m-title">Missions This Run</div>
-        <div id="go-missions-list"></div>
+      <div class="go-missions-wrap">
+        <div class="go-m-head">Missions</div>
+        <div id="go-missions"></div>
       </div>
-      <div class="go-mult-row">
-        <div class="go-mult-label">Current Multiplier</div>
-        <div class="go-mult-val" id="go-mult">×1</div>
-      </div>
-      <div class="go-btns">
-        <button class="btn-play-again" id="retry-btn">▶ PLAY AGAIN</button>
-        <button class="btn-secondary" id="menu-btn-go">🏠 Main Menu</button>
+      <div class="panel-btns">
+        <button type="button" class="btn-play compact" id="retry-btn">PLAY AGAIN</button>
+        <button type="button" class="btn-secondary-glass" id="menu-btn-go">Main Menu &amp; Shop</button>
       </div>
     </div>
   </div>
-
-  <!-- PAUSE -->
-  <div class="screen" id="pause-screen">
-    <div class="pause-panel">
-      <div class="pause-title">PAUSED</div>
-      <div class="pause-sub" id="pause-score-preview">Score: 0</div>
-      <button class="btn-resume" id="resume-btn">▶ RESUME</button>
-      <button class="btn-secondary" id="menu-btn-pause">🏠 Main Menu</button>
-    </div>
-  </div>
-
-  <button id="reduce-motion-btn"
-    style="position:fixed;bottom:10px;left:10px;z-index:300;
-           background:rgba(0,0,0,0.55);border:1px solid rgba(255,255,255,0.2);
-           border-radius:20px;padding:5px 12px;color:rgba(255,255,255,0.65);
-           font-size:9px;font-family:'Space Mono',monospace;cursor:pointer;
-           pointer-events:all;backdrop-filter:blur(10px);transition:all 0.2s;">
-    ♿ Motion
-  </button>
 
   <script type="module" src="./src/main.js"></script>
 </body>
